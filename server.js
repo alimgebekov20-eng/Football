@@ -2,9 +2,11 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const url = require('url');
 
-const PORT = 3000;
+// Render задает порт через переменную окружения, по умолчанию 3000
+const PORT = process.env.PORT || 3000;
+
+// Пути к файлам (Render будет хранить их в корне проекта)
 const USERS_FILE = path.join(__dirname, 'users.json');
 const LEADERBOARD_FILE = path.join(__dirname, 'leaderboard.json');
 
@@ -23,7 +25,7 @@ function readJSON(file) {
   }
 }
 
-// Атомарная запись, чтобы файл не повредился
+// Атомарная запись (чтобы файл не повредился)
 function writeJSON(file, data) {
   const tmp = file + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(data), 'utf8');
@@ -37,24 +39,22 @@ function hashPassword(password, salt) {
   return { salt, hash };
 }
 
-// ================= СЕССИИ (В ПАМЯТИ) =================
+// ================= СЕССИИ =================
 const sessions = {};
 
-// ================= ОГРАНИЧЕНИЕ ЗАПРОСОВ (Rate Limit) =================
+// ================= ОГРАНИЧЕНИЕ ЗАПРОСОВ =================
 const requestCounts = {};
 function isRateLimited(ip) {
   const now = Date.now();
   if (!requestCounts[ip]) requestCounts[ip] = [];
-  requestCounts[ip] = requestCounts[ip].filter(t => now - t < 10000); // 10 секунд
-  if (requestCounts[ip].length > 30) return true; // макс 30 запросов за 10 сек
+  requestCounts[ip] = requestCounts[ip].filter(t => now - t < 10000);
+  if (requestCounts[ip].length > 50) return true; // макс 50 запросов за 10 сек
   requestCounts[ip].push(now);
   return false;
 }
 
-// ================= ОБРАБОТКА ЗАПРОСОВ =================
+// ================= СЕРВЕР =================
 const server = http.createServer((req, res) => {
-  const ip = req.socket.remoteAddress;
-  
   // CORS
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -65,12 +65,12 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
 
-  // Статика (отдаем index.html)
+  // Статика
   if (req.method === 'GET' && (req.url === '/' || req.url === '/index.html')) {
     fs.readFile(path.join(__dirname, 'index.html'), (err, data) => {
       if (err) {
         res.writeHead(500);
-        return res.end('Ошибка сервера: файл index.html не найден');
+        return res.end('Ошибка: файл index.html не найден в корне проекта');
       }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(data);
@@ -80,6 +80,7 @@ const server = http.createServer((req, res) => {
 
   // API
   if (req.url.startsWith('/api/')) {
+    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
     if (isRateLimited(ip)) {
       res.writeHead(429, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ error: 'Слишком много запросов. Подождите.' }));
@@ -108,7 +109,6 @@ function handleAPI(route, data, res) {
     res.end(JSON.stringify(obj));
   };
 
-  // --- РЕГИСТРАЦИЯ ---
   if (route === '/api/register' && data.username && data.password) {
     if (data.password.length < 8 || data.password.length > 16) {
       return send(400, { error: 'Пароль должен быть от 8 до 16 символов' });
@@ -122,7 +122,6 @@ function handleAPI(route, data, res) {
     return send(200, { success: true, message: 'Успешная регистрация' });
   }
 
-  // --- ВХОД ---
   if (route === '/api/login' && data.username && data.password) {
     const users = readJSON(USERS_FILE);
     const user = users[data.username.toLowerCase()];
@@ -132,11 +131,10 @@ function handleAPI(route, data, res) {
     if (hash !== user.hash) return send(400, { error: 'Неверное имя или пароль' });
 
     const token = crypto.randomBytes(32).toString('hex');
-    sessions[token] = data.username; // Запоминаем сессию
+    sessions[token] = data.username;
     return send(200, { success: true, token, username: data.username });
   }
 
-  // --- ПРОВЕРКА ТОКЕНА ---
   if (route === '/api/check-auth' && data.token) {
     if (sessions[data.token]) {
       return send(200, { success: true, username: sessions[data.token] });
@@ -144,19 +142,15 @@ function handleAPI(route, data, res) {
     return send(401, { error: 'Сессия истекла' });
   }
 
-  // --- ВЫХОД ---
   if (route === '/api/logout' && data.token) {
     delete sessions[data.token];
     return send(200, { success: true });
   }
 
-  // --- ТАБЛИЦА ЛИДЕРОВ (ЛЕГКИЙ ВЕС) ---
   if (route === '/api/leaderboard') {
     const board = readJSON(LEADERBOARD_FILE);
     board.sort((a, b) => a.avg - b.avg);
-    const top = board.slice(0, 50); // Отдаем только топ-50
-    
-    // Убираем тяжелые данные повторов, отдаем только флаг, что повтор есть
+    const top = board.slice(0, 50);
     const lightTop = top.map(item => ({
       id: item.id,
       user: item.user,
@@ -170,7 +164,6 @@ function handleAPI(route, data, res) {
     return send(200, lightTop);
   }
 
-  // --- СКАЧАТЬ ПОВТОР ---
   if (route.startsWith('/api/replay/')) {
     const id = route.split('/').pop();
     const board = readJSON(LEADERBOARD_FILE);
@@ -181,7 +174,6 @@ function handleAPI(route, data, res) {
     return send(404, { error: 'Повтор не найден' });
   }
 
-  // --- ОПУБЛИКОВАТЬ РЕЗУЛЬТАТ ---
   if (route === '/api/publish' && data.token && data.score && data.replay) {
     const username = sessions[data.token];
     if (!username) return send(401, { error: 'Сессия истекла, войдите заново' });
@@ -204,7 +196,7 @@ function handleAPI(route, data, res) {
       misses: data.score.misses,
       scale: data.score.scale,
       date: Date.now(),
-      replay: data.replay // Массив [t, type, x, y]
+      replay: data.replay
     };
 
     board.push(newEntry);
@@ -212,7 +204,6 @@ function handleAPI(route, data, res) {
     return send(200, { success: true, message: 'Успешно опубликовано' });
   }
 
-  // --- СНЯТЬ С ПУБЛИКАЦИИ ---
   if (route === '/api/unpublish' && data.token && data.id) {
     const username = sessions[data.token];
     if (!username) return send(401, { error: 'Сессия истекла' });
@@ -233,7 +224,6 @@ function handleAPI(route, data, res) {
 
 // ================= ЗАПУСК =================
 ensureFiles();
-const PORT = process.env.PORT || 3000; // Render передаёт порт через переменную окружения
 server.listen(PORT, '0.0.0.0', () => {
   console.log('====================================');
   console.log(`СЕРВЕР ЗАПУЩЕН на порту ${PORT}!`);

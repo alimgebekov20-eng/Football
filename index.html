@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Тест реакции</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: #000; overflow: hidden; color: #e8fff0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+
+  .screen { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 24px; background: radial-gradient(circle at 50% 42%, #0a1a10 0%, #000 72%); transition: opacity .35s ease, visibility .35s ease; overflow-y: auto; overflow-x: hidden; }
+  .screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  #menu > *:first-child, #results > *:first-child, #auth > *:first-child { margin-top: auto; }
+  #menu > *:last-child,  #results > *:last-child, #auth > *:last-child  { margin-bottom: auto; }
+
+  /* Пользователь */
+  .user-badge { position: absolute; top: 20px; right: 24px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 100; }
+  .user-name { background: rgba(0, 255, 120, .08); border: 1px solid rgba(0, 255, 120, .3); padding: 8px 14px; border-radius: 20px; font-size: 14px; font-weight: 700; color: #8dffc0; box-shadow: 0 0 20px rgba(0, 255, 120, .15); }
+  .logout-btn { background: rgba(255, 80, 80, 0.15); border: 1px solid rgba(255, 80, 80, 0.4); color: #ffb3b3; font-size: 11px; font-weight: 700; padding: 6px 12px; border-radius: 8px; cursor: pointer; letter-spacing: .05em; transition: background .2s, color .2s; text-transform: uppercase; }
+  .logout-btn:hover { background: rgba(255, 80, 80, 0.3); color: #fff; }
+
+  /* Авторизация */
+  .auth-box { display: flex; flex-direction: column; gap: 16px; width: min(400px, 100%); background: rgba(0, 255, 120, .04); border: 1px solid rgba(0, 255, 120, .16); padding: 28px 24px; border-radius: 20px; align-items: center; }
+  .auth-tabs { display: flex; width: 100%; background: rgba(0, 0, 0, .4); border-radius: 12px; padding: 4px; }
+  .auth-tab { flex: 1; padding: 10px; text-align: center; font-size: 14px; font-weight: 700; color: rgba(180, 255, 210, .5); background: none; border: none; border-radius: 8px; cursor: pointer; transition: all .2s; text-transform: uppercase; letter-spacing: .05em; }
+  .auth-tab.active { background: rgba(0, 255, 120, .15); color: #b8ffd6; box-shadow: 0 0 15px rgba(0, 255, 120, .1); }
+  .auth-box input { width: 100%; padding: 14px 18px; font-family: inherit; font-size: 16px; font-weight: 600; color: #b8ffd6; background: rgba(0, 0, 0, .4); border: 1px solid rgba(0, 255, 120, .3); border-radius: 12px; outline: none; text-align: center; transition: border-color .2s, box-shadow .2s; }
+  .auth-box input:focus { border-color: #00e676; box-shadow: 0 0 20px rgba(0, 230, 118, .25); }
+  .auth-error { color: #ff6b6b; font-size: 12px; margin: 0; min-height: 16px; text-align: center; }
+  #authSubmitBtn { width: 100%; padding: 16px 10px; font-size: 16px; letter-spacing: .1em; }
+
+  /* Общие */
+  h1 { margin: 0; font-size: clamp(26px, 6vw, 50px); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #b8ffd6; text-align: center; animation: titleGlow 3.2s ease-in-out infinite; }
+  @keyframes titleGlow { 0%, 100% { text-shadow: 0 0 18px rgba(0,255,120,.40), 0 0 55px rgba(0,255,120,.18); } 50% { text-shadow: 0 0 30px rgba(0,255,120,.80), 0 0 95px rgba(0,255,120,.40); } }
+  h2 { margin: 0; font-size: clamp(22px, 5vw, 36px); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #b8ffd6; text-shadow: 0 0 28px rgba(0, 255, 120, .55); text-align: center; }
+  .sub { margin: 0; max-width: 480px; text-align: center; font-size: 14px; line-height: 1.65; letter-spacing: .04em; color: rgba(180, 255, 210, .55); }
+  .sub b { color: #7dffb0; }
+
+  /* Выбор количества */
+  .options { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+  .opt { min-width: 74px; padding: 15px 18px; font-family: inherit; font-size: 19px; font-weight: 800; color: #b8ffd6; background: rgba(0, 255, 120, .06); border: 1px solid rgba(0, 255, 120, .25); border-radius: 14px; cursor: pointer; transition: all .18s ease; }
+  .opt:hover { background: rgba(0, 255, 120, .15); border-color: rgba(0, 255, 120, .6); transform: translateY(-2px); }
+  .opt.selected { color: #00160a; background: linear-gradient(135deg, #00ff88, #00e676); border-color: #00ff88; box-shadow: 0 0 26px rgba(0, 255, 120, .6); transform: translateY(-2px); }
+
+  /* Настройки */
+  .settings { width: min(560px, 100%); display: flex; flex-direction: column; gap: 12px; }
+  .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .setting-card { padding: 14px 16px; border-radius: 14px; background: rgba(0, 255, 120, .04); border: 1px solid rgba(0, 255, 120, .14); display: flex; flex-direction: column; gap: 10px; transition: all .2s ease; }
+  .setting-card:hover { background: rgba(0, 255, 120, .07); border-color: rgba(0, 255, 120, .3); }
+  .setting-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; letter-spacing: .04em; color: rgba(180, 255, 210, .72); }
+  .setting-head .value { color: #8dffc0; font-weight: 800; font-variant-numeric: tabular-nums; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 2px; background: rgba(0, 255, 120, .2); outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #00e676; cursor: pointer; box-shadow: 0 0 10px rgba(0, 230, 118, .7); }
+  input[type=range]:disabled { opacity: .3; cursor: default; }
+  .setting-toggle { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 16px; border-radius: 14px; background: rgba(0, 255, 120, .04); border: 1px solid rgba(0, 255, 120, .14); font-size: 13px; color: rgba(180, 255, 210, .72); cursor: pointer; }
+  .setting-toggle:hover { background: rgba(0, 255, 120, .08); }
+  input[type=checkbox] { accent-color: #00e676; width: 16px; height: 16px; cursor: pointer; }
+  .hint { font-size: 11px; line-height: 1.55; color: rgba(180, 255, 210, .38); text-align: center; }
+
+  /* Кнопки */
+  .btn { padding: 16px 56px; font-family: inherit; font-size: 19px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; color: #001a0d; background: linear-gradient(135deg, #00e676, #00b0ff); border: none; border-radius: 14px; cursor: pointer; box-shadow: 0 0 32px rgba(0, 230, 118, .45); transition: all .15s ease; white-space: nowrap; }
+  .btn:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 0 55px rgba(0, 230, 118, .75); }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .35; cursor: not-allowed; transform: none; box-shadow: none; filter: grayscale(1); }
+  .btn.ghost { color: #b8ffd6; background: rgba(0, 255, 120, .07); border: 1px solid rgba(0, 255, 120, .3); box-shadow: none; }
+  .btn.ghost:hover { background: rgba(0, 255, 120, .16); box-shadow: 0 0 26px rgba(0, 255, 120, .25); }
+  .btn.small { padding: 9px 16px; font-size: 12px; letter-spacing: .06em; border-radius: 10px; box-shadow: none; }
+  .btn.danger { background: rgba(255, 80, 80, .1); border: 1px solid rgba(255, 80, 80, .3); color: #ffb3b3; box-shadow: none; }
+  .btn.danger:hover { background: rgba(255, 80, 80, .2); }
+  .actions { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; align-items: center; }
+
+  /* HUD */
+  #hud { position: fixed; top: 0; left: 0; right: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 22px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: rgba(0, 255, 120, .38); pointer-events: none; opacity: 0; transition: opacity .4s ease; }
+  #hud.visible { opacity: 1; }
+
+  /* Мишень и эффекты */
+  .target { position: fixed; width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #d6ffe6 0%, #00e676 45%, #00913f 100%); box-shadow: 0 0 22px rgba(0, 255, 120, .95), 0 0 60px rgba(0, 255, 120, .5), inset 0 0 14px rgba(255, 255, 255, .45); transform: translate(-50%, -50%); cursor: pointer; z-index: 10; will-change: transform, opacity; }
+  body.gfx-medium .particle { display: none !important; }
+  body.gfx-low .particle, body.gfx-low .ripple, body.gfx-low .floattime { display: none !important; }
+  .target.hit { pointer-events: none; }
+  body.gfx-high .target.hit { animation: pop .40s cubic-bezier(.2, .9, .3, 1) forwards; }
+  body.gfx-medium .target.hit { animation: popSimple .25s ease-out forwards; }
+  body.gfx-low .target.hit { animation: popSimple .15s ease-out forwards; }
+  @keyframes pop { 0% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 35% { transform: translate(-50%, -50%) scale(1.45); opacity: .95; box-shadow: 0 0 60px rgba(0,255,140,1), 0 0 120px rgba(0,255,140,.7); } 100% { transform: translate(-50%, -50%) scale(0); opacity: 0; } }
+  @keyframes popSimple { 0% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.3); opacity: 0; } }
+  .target.miss { pointer-events: none; }
+  body.gfx-high .target.miss { animation: missOut .32s ease-out forwards; }
+  body.gfx-medium .target.miss { animation: missOutSimple .25s ease-out forwards; }
+  body.gfx-low .target.miss { animation: missOutSimple .15s ease-out forwards; }
+  @keyframes missOut { 0% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 25% { background: radial-gradient(circle at 34% 30%, #ffd0d0, #ff3b30 55%, #a30000 100%); box-shadow: 0 0 26px rgba(255, 60, 60, .95), 0 0 60px rgba(255, 60, 60, .5); } 100% { transform: translate(-50%, -50%) scale(.25); opacity: 0; } }
+  @keyframes missOutSimple { 0% { transform: translate(-50%, -50%) scale(1); opacity: 1; background: #ff3b30; } 100% { transform: translate(-50%, -50%) scale(.8); opacity: 0; background: #a30000; } }
+
+  .ripple { position: fixed; width: 120px; height: 120px; border-radius: 50%; border: 2px solid rgba(0, 255, 130, .9); transform: translate(-50%, -50%) scale(1); pointer-events: none; z-index: 9; animation: rippleOut .55s cubic-bezier(.15, .7, .3, 1) forwards; }
+  @keyframes rippleOut { 0% { transform: translate(-50%, -50%) scale(.8); opacity: 1; border-width: 4px; } 100% { transform: translate(-50%, -50%) scale(3.6); opacity: 0; border-width: 1px; } }
+  .particle { position: fixed; width: 8px; height: 8px; border-radius: 50%; pointer-events: none; z-index: 9; animation: burst .55s cubic-bezier(.1, .7, .3, 1) forwards; }
+  @keyframes burst { 0% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0); opacity: 0; } }
+  .floattime { position: fixed; transform: translate(-50%, -50%); font-size: 15px; font-weight: 800; letter-spacing: .06em; color: #b8ffd6; text-shadow: 0 0 14px rgba(0, 255, 120, .95); pointer-events: none; z-index: 30; animation: floatUp .85s ease-out forwards; }
+  @keyframes floatUp { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.7); } 18% { opacity: 1; transform: translate(-50%, -65%) scale(1.05); } 100% { opacity: 0; transform: translate(-50%, -160%) scale(1); } }
+  #missFlash { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 50%, transparent 38%, rgba(255, 40, 40, .40) 100%); }
+  #missFlash.active { animation: flashOut .38s ease-out; }
+  @keyframes flashOut { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+  /* Результаты */
+  .stats { display: grid; grid-template-columns: repeat(2, minmax(140px, 1fr)); gap: 12px; width: min(440px, 100%); }
+  .stat { padding: 16px 20px; text-align: center; border-radius: 16px; background: rgba(0, 255, 120, .05); border: 1px solid rgba(0, 255, 120, .16); }
+  .stat.wide { grid-column: span 2; }
+  .stat .label { display: block; margin-bottom: 6px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: rgba(180, 255, 210, .5); }
+  .stat .value { font-size: 24px; font-weight: 800; color: #8dffc0; text-shadow: 0 0 20px rgba(0, 255, 120, .5); }
+  .stat.wide .value { font-size: 38px; }
+  .verdict { margin: 0; font-size: 15px; letter-spacing: .06em; color: rgba(180, 255, 210, .7); text-align: center; max-width: 420px; }
+  #results:not(.hidden) .stat { animation: statIn .45s cubic-bezier(.2, .8, .3, 1) backwards; }
+  #results:not(.hidden) .stat:nth-child(1) { animation-delay: .05s; }
+  #results:not(.hidden) .stat:nth-child(2) { animation-delay: .12s; }
+  #results:not(.hidden) .stat:nth-child(3) { animation-delay: .19s; }
+  #results:not(.hidden) .stat:nth-child(4) { animation-delay: .26s; }
+  #results:not(.hidden) .stat:nth-child(5) { animation-delay: .33s; }
+  @keyframes statIn { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+
+  /* Списки */
+  #leaderboard, #saved { justify-content: flex-start; padding-top: 5vh; }
+  .filter-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(620px, 100%); margin-bottom: 8px; }
+  .chip { padding: 8px 14px; font-family: inherit; font-size: 13px; font-weight: 700; color: rgba(180, 255, 210, .7); background: rgba(0, 255, 120, .05); border: 1px solid rgba(0, 255, 120, .2); border-radius: 20px; cursor: pointer; transition: all .2s; white-space: nowrap; }
+  .chip:hover { background: rgba(0, 255, 120, .12); border-color: rgba(0, 255, 120, .5); color: #b8ffd6; }
+  .chip.active { background: #00e676; border-color: #00e676; color: #00160a; box-shadow: 0 0 16px rgba(0, 230, 118, .4); }
+  .attempt-list { width: min(620px, 100%); max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px; scrollbar-width: thin; scrollbar-color: rgba(0,255,120,.35) transparent; }
+  .attempt-list::-webkit-scrollbar { width: 6px; }
+  .attempt-list::-webkit-scrollbar-thumb { background: rgba(0,255,120,.35); border-radius: 3px; }
+  .attempt-row { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 14px; background: rgba(0, 255, 120, .05); border: 1px solid rgba(0, 255, 120, .14); transition: all .2s; }
+  .attempt-row:hover { border-color: rgba(0, 255, 120, .45); background: rgba(0, 255, 120, .09); }
+  .attempt-rank { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; color: rgba(0, 255, 120, .85); background: rgba(0, 255, 120, .08); border-radius: 50%; flex-shrink: 0; }
+  .attempt-row:first-child .attempt-rank { color: #001a0d; background: linear-gradient(135deg, #ffe082, #ffb300); box-shadow: 0 0 16px rgba(255, 193, 7, .55); }
+  .attempt-info { flex: 1; min-width: 0; }
+  .attempt-user { font-size: 14px; font-weight: 800; color: #b8ffd6; margin-bottom: 2px; display: flex; align-items: center; gap: 6px; }
+  .attempt-user span { font-size: 11px; color: rgba(180, 255, 210, .4); font-weight: 600; }
+  .attempt-avg { font-size: 19px; font-weight: 800; color: #8dffc0; }
+  .attempt-avg span { font-size: 12px; font-weight: 600; color: rgba(180, 255, 210, .5); }
+  .attempt-meta { font-size: 11px; letter-spacing: .04em; color: rgba(180, 255, 210, .45); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .attempt-actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .empty { text-align: center; color: rgba(180, 255, 210, .4); font-size: 14px; line-height: 1.7; padding: 30px 10px; }
+
+  /* Повтор */
+  #replay { background: #000; transition: none; padding: 0; gap: 0; z-index: 100; overflow: hidden; }
+  .replay-header { position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 16px 22px; pointer-events: none; }
+  .replay-title { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: rgba(0, 255, 120, .55); text-shadow: 0 0 14px rgba(0, 255, 120, .3); }
+  .replay-header .btn { pointer-events: auto; }
+  .replay-progress { position: fixed; bottom: 0; left: 0; right: 0; height: 4px; background: rgba(0, 255, 120, .08); z-index: 50; }
+  .replay-progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #00e676, #00b0ff); box-shadow: 0 0 12px rgba(0, 230, 118, .7); transition: width .06s linear; }
+  .replay-cursor { position: fixed; top: 0; left: 0; width: 26px; height: 26px; border: 2px solid rgba(120, 200, 255, .9); border-radius: 50%; pointer-events: none; z-index: 60; background: rgba(120, 200, 255, .14); box-shadow: 0 0 16px rgba(120, 200, 255, .55), inset 0 0 8px rgba(120, 200, 255, .3); transform: translate3d(0, 0, 0) translate(-50%, -50%); will-change: transform; }
+  .replay-cursor::after { content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; border-radius: 50%; background: rgba(220, 242, 255, .95); transform: translate(-50%, -50%); }
+  .replay-target { position: fixed; width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #d6ffe6 0%, #00e676 45%, #00913f 100%); box-shadow: 0 0 22px rgba(0, 255, 120, .95), 0 0 60px rgba(0, 255, 120, .5), inset 0 0 14px rgba(255, 255, 255, .45); transform: translate(-50%, -50%); pointer-events: none; z-index: 10; will-change: transform, opacity; }
+  body.gfx-high .replay-target.hit { animation: pop .40s cubic-bezier(.2, .9, .3, 1) forwards; }
+  body.gfx-medium .replay-target.hit { animation: popSimple .25s ease-out forwards; }
+  body.gfx-low .replay-target.hit { animation: popSimple .15s ease-out forwards; }
+  body.gfx-high .replay-target.miss { animation: missOut .32s ease-out forwards; }
+  body.gfx-medium .replay-target.miss { animation: missOutSimple .25s ease-out forwards; }
+  body.gfx-low .replay-target.miss { animation: missOutSimple .15s ease-out forwards; }
+  .replay-miss-flash { position: fixed; inset: 0; pointer-events: none; z-index: 55; background: radial-gradient(circle at 50% 50%, transparent 38%, rgba(255, 40, 40, .40) 100%); animation: flashOut .38s ease-out forwards; }
+
+  @media (max-width: 520px) {
+    .opt { min-width: 58px; padding: 13px 14px; font-size: 17px; }
+    .btn { padding: 15px 38px; font-size: 17px; }
+    .settings-grid { grid-template-columns: 1fr; }
+    .attempt-row { padding: 10px 12px; gap: 10px; }
+    .attempt-avg { font-size: 16px; }
+    .attempt-meta { font-size: 10px; }
+    .btn.small { padding: 8px 12px; font-size: 11px; }
+    .attempt-rank { width: 28px; height: 28px; font-size: 12px; }
+    #authSubmitBtn { padding: 14px 8px; font-size: 15px; }
+    .user-badge { top: 10px; right: 10px; padding: 6px 10px; }
+    .user-name { font-size: 12px; padding: 6px 10px; }
+  }
+</style>
+</head>
+<body class="gfx-high">
+
+<!-- ============ АВТОРИЗАЦИЯ ============ -->
+<div id="auth" class="screen">
+  <h1>Тест реакции</h1>
+  <div class="auth-box">
+    <div class="auth-tabs">
+      <button class="auth-tab active" data-tab="login">Вход</button>
+      <button class="auth-tab" data-tab="register">Регистрация</button>
+    </div>
+    <input type="text" id="usernameInput" placeholder="Имя пользователя" maxlength="12" autocomplete="off">
+    <input type="password" id="passwordInput" placeholder="Пароль (8-16 символов)" maxlength="16" autocomplete="off">
+    <p class="auth-error" id="authError"></p>
+    <button class="btn" id="authSubmitBtn">Войти</button>
+  </div>
+</div>
+
+<!-- ============ ГЛАВНОЕ МЕНЮ ============ -->
+<div id="menu" class="screen hidden">
+  <div class="user-badge">
+    <div class="user-name" id="menuUserDisplay">Игрок</div>
+    <button class="logout-btn" id="logoutBtn">Выйти</button>
+  </div>
+
+  <h1>Тест реакции</h1>
+  <p class="sub">Нажимайте на зелёный круг как можно быстрее.<br>Он исчезает через <b>1000 мс</b>, если не успеть.</p>
+
+  <div class="options" id="options">
+    <button class="opt" data-count="3">3</button>
+    <button class="opt selected" data-count="5">5</button>
+    <button class="opt" data-count="10">10</button>
+    <button class="opt" data-count="20">20</button>
+    <button class="opt" data-count="30">30</button>
+  </div>
+
+  <div class="settings">
+    <div class="settings-grid">
+      <div class="setting-card">
+        <div class="setting-head"><span>Запись позиции</span><span class="value"><span id="rateValue">60</span>/сек</span></div>
+        <input type="range" id="rateSlider" min="15" max="240" step="1" value="60">
+      </div>
+      <div class="setting-card">
+        <div class="setting-head"><span>Размер круга</span><span class="value" id="scaleValue">1.0×</span></div>
+        <input type="range" id="scaleSlider" min="0.1" max="5" step="0.1" value="1">
+      </div>
+    </div>
+    <div class="setting-card">
+      <div class="setting-head"><span>Качество графики / Эффекты</span><span class="value" id="gfxValue">Обычная</span></div>
+      <div class="options" style="gap: 6px; justify-content: stretch;">
+        <button class="opt" data-gfx="high" style="flex:1; padding: 8px; font-size: 13px;">Обычная</button>
+        <button class="opt" data-gfx="medium" style="flex:1; padding: 8px; font-size: 13px;">Средняя</button>
+        <button class="opt" data-gfx="low" style="flex:1; padding: 8px; font-size: 13px;">Без эффектов</button>
+      </div>
+    </div>
+    <label class="setting-toggle" for="mouseToggle"><input type="checkbox" id="mouseToggle" checked><span>Сохранять движения и клики мыши</span></label>
+    <div class="hint">Позиция клика фиксируется всегда. Круг появляется не слишком близко и не слишком далеко от курсора.</div>
+  </div>
+
+  <button class="btn" id="startBtn">Старт</button>
+
+  <div class="actions">
+    <button class="btn ghost" id="leaderboardBtn">Таблица лидеров</button>
+    <button class="btn ghost" id="savedBtn">Мои попытки</button>
+  </div>
+</div>
+
+<div id="hud"><span id="hudRound">0 / 0</span><span id="hudStats">Попадания: 0 · Промахи: 0</span></div>
+<div id="missFlash"></div>
+
+<!-- ============ РЕЗУЛЬТАТЫ ============ -->
+<div id="results" class="screen hidden">
+  <h2>Результаты</h2>
+  <div class="stats">
+    <div class="stat wide"><span class="label">Средняя реакция</span><span class="value" id="rAvg">—</span></div>
+    <div class="stat"><span class="label">Лучшая</span><span class="value" id="rBest">—</span></div>
+    <div class="stat"><span class="label">Худшая</span><span class="value" id="rWorst">—</span></div>
+    <div class="stat"><span class="label">Попадания</span><span class="value" id="rHits">0</span></div>
+    <div class="stat"><span class="label">Промахи</span><span class="value" id="rMiss">0</span></div>
+  </div>
+  <p class="verdict" id="rVerdict"></p>
+  <div class="actions">
+    <button class="btn" id="publishBtn" style="display:none;">Опубликовать</button>
+    <button class="btn ghost" id="saveBtn">Сохранить локально</button>
+    <button class="btn ghost" id="againBtn">Ещё раз</button>
+    <button class="btn ghost" id="menuBtn">В меню</button>
+  </div>
+</div>
+
+<!-- ============ ТАБЛИЦА ЛИДЕРОВ ============ -->
+<div id="leaderboard" class="screen hidden">
+  <h2>Таблица лидеров</h2>
+  <p class="sub">Лучшие результаты (обновляется каждые 60 сек)</p>
+  <div class="filter-chips" id="filterChips">
+    <button class="chip active" data-filter="1">1.0× (Стандарт)</button>
+    <button class="chip" data-filter="lt1">&lt; 1.0× (Мелкие)</button>
+    <button class="chip" data-filter="gt1">&gt; 1.0× (Крупные)</button>
+    <button class="chip" data-filter="0.5">0.5×</button>
+    <button class="chip" data-filter="1.5">1.5×</button>
+    <button class="chip" data-filter="2">2.0×</button>
+  </div>
+  <div class="attempt-list" id="leaderboardList"></div>
+  <button class="btn ghost" id="leaderboardBack">Назад</button>
+</div>
+
+<!-- ============ СОХРАНЁННЫЕ ПОПЫТКИ ============ -->
+<div id="saved" class="screen hidden">
+  <h2>Мои попытки</h2>
+  <p class="sub">Все ваши сохранённые результаты</p>
+  <div class="attempt-list" id="savedList"></div>
+  <div class="actions">
+    <button class="btn ghost" id="savedBack">Назад</button>
+    <button class="btn ghost danger" id="clearAllBtn">Очистить всё</button>
+  </div>
+</div>
+
+<!-- ============ ПОВТОР ============ -->
+<div id="replay" class="screen hidden">
+  <div class="replay-header">
+    <span class="replay-title" id="replayTitle">Воспроизведение</span>
+    <button class="btn ghost small" id="replayClose" style="pointer-events:auto">Закрыть</button>
+  </div>
+  <div class="replay-progress"><div class="replay-progress-fill" id="replayProgress"></div></div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const API_URL = '/api';
+  const BASE_TARGET_SIZE = 120;
+  const TARGET_TIMEOUT   = 1000;
+  const EDGE_PAD         = 24;
+  const STORAGE_KEY      = 'reaction_test_attempts_v3';
+  const SETTINGS_KEY     = 'reaction_test_settings_v2';
+  const TOKEN_KEY        = 'reaction_test_token';
+  const USERNAME_KEY     = 'reaction_test_username';
+
+  const EV_MOVE  = 0;
+  const EV_SPAWN = 1;
+  const EV_HIT   = 2;
+  const EV_MISS  = 3;
+  const EV_END   = 4;
+
+  // DOM
+  const authScreen         = document.getElementById('auth');
+  const authTabs           = document.querySelectorAll('.auth-tab');
+  const authInput          = document.getElementById('usernameInput');
+  const passInput          = document.getElementById('passwordInput');
+  const authError          = document.getElementById('authError');
+  const authSubmitBtn      = document.getElementById('authSubmitBtn');
+  
+  const menu               = document.getElementById('menu');
+  const results            = document.getElementById('results');
+  const leaderboardScreen  = document.getElementById('leaderboard');
+  const savedScreen        = document.getElementById('saved');
+  const replayScreen       = document.getElementById('replay');
+  const hud                = document.getElementById('hud');
+  const hudRound           = document.getElementById('hudRound');
+  const hudStats           = document.getElementById('hudStats');
+  const missFlash          = document.getElementById('missFlash');
+  
+  const saveBtn            = document.getElementById('saveBtn');
+  const publishBtn         = document.getElementById('publishBtn');
+  const leaderboardList    = document.getElementById('leaderboardList');
+  const savedList          = document.getElementById('savedList');
+  const replayTitle        = document.getElementById('replayTitle');
+  const replayProgressFill = document.getElementById('replayProgress');
+  
+  const rateSlider         = document.getElementById('rateSlider');
+  const rateValue          = document.getElementById('rateValue');
+  const scaleSlider        = document.getElementById('scaleSlider');
+  const scaleValue         = document.getElementById('scaleValue');
+  const mouseToggle        = document.getElementById('mouseToggle');
+  const gfxValue           = document.getElementById('gfxValue');
+  const filterChips        = document.getElementById('filterChips');
+  const menuUserDisplay    = document.getElementById('menuUserDisplay');
+  const logoutBtn          = document.getElementById('logoutBtn');
+
+  // State
+  let currentUser     = null;
+  let authToken       = null;
+  let isLoginMode     = true;
+  let selectedCount   = 5;
+  let runId           = 0;
+  let total           = 0;
+  let current         = 0;
+  let hits            = [];
+  let misses          = 0;
+  let currentRecording = null;
+  let lastMoveRecTime = 0;
+  let targetIdCounter = 0;
+  let replayState     = null;
+  let replayReturnScreen = 'menu';
+
+  let mouseSaveEnabled = true;
+  let mouseRate        = 60;
+  let moveIntervalMs   = 1000 / 60;
+  let currentScale     = 1.0;
+  let currentGfx       = 'high';
+  let activeFilter     = '1';
+  let leaderboardCache = [];
+  let leaderboardTimer = null;
+
+  let lastPointerX = window.innerWidth  / 2;
+  let lastPointerY = window.innerHeight / 2;
+  document.addEventListener('pointermove', e => { lastPointerX = e.clientX; lastPointerY = e.clientY; }, { passive: true });
+  document.addEventListener('pointerdown', e => { lastPointerX = e.clientX; lastPointerY = e.clientY; }, { passive: true });
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  // ================= АВТОРИЗАЦИЯ =================
+  function initAuth() {
+    const savedToken = localStorage.getItem(TOKEN_KEY);
+    const savedName = localStorage.getItem(USERNAME_KEY);
+    if (savedToken && savedName) {
+      authToken = savedToken;
+      currentUser = savedName;
+      showMenu();
+    } else {
+      showAuth();
+    }
+  }
+
+  function showAuth() {
+    hideAllScreens();
+    authScreen.classList.remove('hidden');
+    authInput.focus();
+  }
+
+  authTabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      authTabs.forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      isLoginMode = tab.dataset.tab === 'login';
+      authSubmitBtn.textContent = isLoginMode ? 'Войти' : 'Зарегистрироваться';
+      authError.textContent = '';
+    });
+  });
+
+  authSubmitBtn.addEventListener('click', async () => {
+    const u = authInput.value.trim();
+    const p = passInput.value;
+    
+    if (u.length < 2) return authError.textContent = 'Имя должно быть не менее 2 символов';
+    if (p.length < 8 || p.length > 16) return authError.textContent = 'Пароль должен быть от 8 до 16 символов';
+
+    authSubmitBtn.disabled = true;
+    authError.textContent = '';
+
+    try {
+      const res = await fetch(`${API_URL}/${isLoginMode ? 'login' : 'register'}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: u, password: p })
+      });
+      const data = await res.json();
+      
+      if (!res.ok) {
+        authError.textContent = data.error || 'Ошибка';
+      } else {
+        if (!isLoginMode) {
+          // Если регистрация успешна, сразу логиним
+          const loginRes = await fetch(`${API_URL}/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: u, password: p })
+          });
+          const loginData = await loginRes.json();
+          if (loginData.success) {
+            authToken = loginData.token;
+            currentUser = loginData.username;
+            localStorage.setItem(TOKEN_KEY, authToken);
+            localStorage.setItem(USERNAME_KEY, currentUser);
+            showMenu();
+          }
+        } else {
+          authToken = data.token;
+          currentUser = data.username;
+          localStorage.setItem(TOKEN_KEY, authToken);
+          localStorage.setItem(USERNAME_KEY, currentUser);
+          showMenu();
+        }
+      }
+    } catch (e) {
+      authError.textContent = 'Ошибка соединения с сервером';
+    } finally {
+      authSubmitBtn.disabled = false;
+    }
+  });
+
+  logoutBtn.addEventListener('click', async () => {
+    try {
+      await fetch(`${API_URL}/logout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: authToken })
+      });
+    } catch (e) {}
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USERNAME_KEY);
+    authToken = null;
+    currentUser = null;
+    if (leaderboardTimer) clearInterval(leaderboardTimer);
+    showAuth();
+  });
+
+  function showMenu() {
+    hideAllScreens();
+    menuUserDisplay.textContent = currentUser;
+    menu.classList.remove('hidden');
+  }
+
+  // ================= НАСТРОЙКИ =================
+  function loadSettings() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+      if (s) {
+        if (typeof s.rate === 'number') mouseRate = Math.max(15, Math.min(240, Math.round(s.rate)));
+        if (typeof s.mouse === 'boolean') mouseSaveEnabled = s.mouse;
+        if (typeof s.scale === 'number') currentScale = Math.max(0.1, Math.min(5, Math.round(s.scale * 10) / 10));
+        if (typeof s.gfx === 'string' && ['high', 'medium', 'low'].includes(s.gfx)) currentGfx = s.gfx;
+      }
+    } catch (e) {}
+  }
+
+  function saveSettings() {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ rate: mouseRate, mouse: mouseSaveEnabled, scale: currentScale, gfx: currentGfx }));
+  }
+
+  function applySettingsToUI() {
+    rateSlider.value = mouseRate; rateValue.textContent = mouseRate;
+    mouseToggle.checked = mouseSaveEnabled; rateSlider.disabled = !mouseSaveEnabled;
+    scaleSlider.value = currentScale; scaleValue.textContent = currentScale.toFixed(1) + '×';
+    moveIntervalMs = 1000 / mouseRate;
+    applyGfx();
+  }
+
+  function applyGfx() {
+    document.body.classList.remove('gfx-high', 'gfx-medium', 'gfx-low');
+    document.body.classList.add('gfx-' + currentGfx);
+    document.querySelectorAll('[data-gfx]').forEach(btn => btn.classList.toggle('selected', btn.dataset.gfx === currentGfx));
+    gfxValue.textContent = currentGfx === 'high' ? 'Обычная' : currentGfx === 'medium' ? 'Средняя' : 'Без эффектов';
+  }
+
+  rateSlider.addEventListener('input', () => { mouseRate = Number(rateSlider.value); rateValue.textContent = mouseRate; moveIntervalMs = 1000 / mouseRate; saveSettings(); });
+  scaleSlider.addEventListener('input', () => { currentScale = Number(scaleSlider.value); scaleValue.textContent = currentScale.toFixed(1) + '×'; saveSettings(); });
+  mouseToggle.addEventListener('change', () => { mouseSaveEnabled = mouseToggle.checked; rateSlider.disabled = !mouseSaveEnabled; saveSettings(); });
+  document.querySelectorAll('[data-gfx]').forEach(btn => {
+    btn.addEventListener('click', () => { currentGfx = btn.dataset.gfx; applyGfx(); saveSettings(); });
+  });
+
+  loadSettings();
+  applySettingsToUI();
+
+  // ================= МЕНЮ И НАВИГАЦИЯ =================
+  document.getElementById('options').addEventListener('click', e => {
+    const btn = e.target.closest('.opt');
+    if (!btn) return;
+    document.querySelectorAll('#options .opt').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    selectedCount = Number(btn.dataset.count);
+  });
+
+  document.getElementById('startBtn').addEventListener('click', () => startGame(selectedCount));
+  document.getElementById('againBtn').addEventListener('click', () => startGame(total));
+  document.getElementById('menuBtn').addEventListener('click', showMenu);
+
+  document.getElementById('leaderboardBtn').addEventListener('click', () => {
+    openLeaderboard();
+    if (leaderboardTimer) clearInterval(leaderboardTimer);
+    leaderboardTimer = setInterval(fetchLeaderboard, 60000);
+  });
+
+  document.getElementById('savedBtn').addEventListener('click', openSaved);
+  
+  document.getElementById('leaderboardBack').addEventListener('click', () => {
+    if (leaderboardTimer) clearInterval(leaderboardTimer);
+    showMenu();
+  });
+
+  document.getElementById('savedBack').addEventListener('click', showMenu);
+
+  document.getElementById('clearAllBtn').addEventListener('click', () => {
+    if (confirm('Удалить ВСЕ ваши сохранённые попытки?')) {
+      localStorage.removeItem(STORAGE_KEY);
+      openSaved();
+    }
+  });
+
+  document.getElementById('replayClose').addEventListener('click', closeReplay);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !replayScreen.classList.contains('hidden')) closeReplay(); });
+
+  // ================= ЛИДЕРБОРД =================
+  filterChips.addEventListener('click', e => {
+    const btn = e.target.closest('.chip');
+    if (!btn) return;
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    activeFilter = btn.dataset.filter;
+    renderLeaderboard();
+  });
+
+  async function openLeaderboard() {
+    hideAllScreens();
+    leaderboardScreen.classList.remove('hidden');
+    leaderboardList.innerHTML = '<p class="empty">Загрузка...</p>';
+    await fetchLeaderboard();
+  }
+
+  async function fetchLeaderboard() {
+    try {
+      const res = await fetch(`${API_URL}/leaderboard`);
+      const data = await res.json();
+      leaderboardCache = data;
+      renderLeaderboard();
+    } catch (e) {
+      leaderboardList.innerHTML = '<p class="empty">Ошибка загрузки таблицы</p>';
+    }
+  }
+
+  function renderLeaderboard() {
+    let filtered = [];
+    if (activeFilter === '1') filtered = leaderboardCache.filter(r => Math.abs((r.scale || 1) - 1) < 0.05);
+    else if (activeFilter === 'lt1') filtered = leaderboardCache.filter(r => (r.scale || 1) < 0.95);
+    else if (activeFilter === 'gt1') filtered = leaderboardCache.filter(r => (r.scale || 1) > 1.05);
+    else { const val = Number(activeFilter); filtered = leaderboardCache.filter(r => Math.abs((r.scale || 1) - val) < 0.05); }
+
+    filtered.sort((a, b) => a.avg - b.avg);
+    const top = filtered.slice(0, 50);
+
+    leaderboardList.innerHTML = '';
+    if (top.length === 0) {
+      leaderboardList.innerHTML = '<p class="empty">Нет результатов в этой категории.</p>';
+    } else {
+      top.forEach((rec, i) => {
+        leaderboardList.appendChild(createAttemptRow(rec, i, false, 'leaderboard'));
+      });
+    }
+  }
+
+  // ================= МОИ ПОПЫТКИ =================
+  function openSaved() {
+    const all = getSavedAttemptsDecoded();
+    const my = all.filter(r => r.user === currentUser).sort((a, b) => b.date - a.date);
+
+    savedList.innerHTML = '';
+    if (my.length === 0) {
+      savedList.innerHTML = '<p class="empty">У вас пока нет сохранённых попыток.</p>';
+    } else {
+      my.forEach((rec, i) => {
+        savedList.appendChild(createAttemptRow(rec, i, true, 'saved'));
+      });
+    }
+
+    hideAllScreens();
+    savedScreen.classList.remove('hidden');
+  }
+
+  function createAttemptRow(rec, index, showDelete, returnTo) {
+    const row = document.createElement('div');
+    row.className = 'attempt-row';
+
+    const rank = document.createElement('div');
+    rank.className = 'attempt-rank';
+    rank.textContent = index + 1;
+    row.appendChild(rank);
+
+    const info = document.createElement('div');
+    info.className = 'attempt-info';
+
+    const userDiv = document.createElement('div');
+    userDiv.className = 'attempt-user';
+    userDiv.textContent = rec.user;
+    if (rec.user === currentUser) {
+      const sp = document.createElement('span'); sp.textContent = '(Вы)'; userDiv.appendChild(sp);
+    }
+    info.appendChild(userDiv);
+
+    const avgDiv = document.createElement('div');
+    avgDiv.className = 'attempt-avg';
+    avgDiv.innerHTML = Math.round(rec.avg) + ' <span>мс</span>';
+    info.appendChild(avgDiv);
+
+    const meta = document.createElement('div');
+    meta.className = 'attempt-meta';
+    meta.textContent = rec.total + ' кругов · ' + (rec.scale || 1).toFixed(1) + '× · ' + formatDate(rec.date);
+    info.appendChild(meta);
+    row.appendChild(info);
+
+    const actions = document.createElement('div');
+    actions.className = 'attempt-actions';
+
+    if (returnTo === 'leaderboard' && rec.hasReplay) {
+      const viewBtn = document.createElement('button');
+      viewBtn.className = 'btn small';
+      viewBtn.textContent = 'Повтор';
+      viewBtn.addEventListener('click', () => fetchAndPlayReplay(rec.id, rec.user, rec.scale, returnTo));
+      actions.appendChild(viewBtn);
+    } else if (returnTo === 'saved' && rec.events && rec.events.length > 0) {
+      const viewBtn = document.createElement('button');
+      viewBtn.className = 'btn small';
+      viewBtn.textContent = 'Повтор';
+      viewBtn.addEventListener('click', () => startReplay(rec, returnTo));
+      actions.appendChild(viewBtn);
+    }
+
+    if (showDelete) {
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn small ghost danger';
+      delBtn.textContent = 'Удалить';
+      delBtn.addEventListener('click', () => {
+        if (confirm('Удалить эту попытку?')) {
+          deleteLocalAttempt(rec.id);
+          openSaved();
+        }
+      });
+      actions.appendChild(delBtn);
+    }
+
+    row.appendChild(actions);
+    return row;
+  }
+
+  function formatDate(ts) {
+    const d = new Date(ts);
+    return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getFullYear()).slice(2)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  }
+
+  // ================= ИГРА =================
+  function startGame(count) {
+    runId++;
+    const myRun = runId;
+    total = count; current = 0; hits = []; misses = 0;
+
+    document.querySelectorAll('.target, .ripple, .particle, .floattime').forEach(el => el.remove());
+    hideAllScreens();
+    hud.classList.add('visible');
+    updateHud();
+    startRecording();
+    runRounds(myRun);
+  }
+
+  function startRecording() {
+    document.removeEventListener('pointermove', onPointerMoveForRec);
+    document.removeEventListener('pointerdown', onPointerDownForRec);
+
+    currentRecording = {
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      date: Date.now(), user: currentUser, total: total, scale: currentScale,
+      events: [], startTime: performance.now(), avg: 0, best: 0, worst: 0,
+      hits: 0, misses: 0, mouseEnabled: mouseSaveEnabled
+    };
+    lastMoveRecTime = 0; targetIdCounter = 0;
+
+    if (mouseSaveEnabled) {
+      document.addEventListener('pointermove', onPointerMoveForRec, { passive: true });
+      document.addEventListener('pointerdown', onPointerDownForRec, { passive: true });
+    }
+  }
+
+  function onPointerMoveForRec(e) {
+    if (!currentRecording || !currentRecording.mouseEnabled) return;
+    const now = performance.now();
+    if (now - lastMoveRecTime < moveIntervalMs) return;
+    lastMoveRecTime = now;
+    currentRecording.events.push({ t: now - currentRecording.startTime, type: 'move', x: e.clientX, y: e.clientY });
+  }
+
+  function onPointerDownForRec(e) {
+    if (!currentRecording || !currentRecording.mouseEnabled) return;
+    const now = performance.now();
+    currentRecording.events.push({ t: now - currentRecording.startTime, type: 'move', x: e.clientX, y: e.clientY });
+    lastMoveRecTime = now;
+  }
+
+  async function runRounds(myRun) {
+    for (let i = 1; i <= total; i++) {
+      if (myRun !== runId) return;
+      current = i; updateHud();
+      await sleep(500 + Math.random() * 1700);
+      if (myRun !== runId) return;
+      await showTarget(myRun);
+      if (myRun !== runId) return;
+      await sleep(180 + Math.random() * 220);
+    }
+    if (myRun !== runId) return;
+    finishGame();
+  }
+
+  function getTargetPixelSize(scale, vw, vh) { return Math.min(BASE_TARGET_SIZE * scale, Math.min(vw, vh) * 0.7); }
+
+  function findTargetPosition(radius) {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const minX = EDGE_PAD + radius, maxX = vw - EDGE_PAD - radius, minY = EDGE_PAD + radius, maxY = vh - EDGE_PAD - radius;
+    if (minX >= maxX || minY >= maxY) return { x: vw/2, y: vh/2 };
+    const cx = Math.max(minX, Math.min(maxX, lastPointerX)), cy = Math.max(minY, Math.min(maxY, lastPointerY));
+    let minDist = radius + 40, maxDist = Math.max(minDist + 80, Math.min(vw, vh) * 0.6);
+    for (let a = 0; a < 120; a++) {
+      const x = minX + Math.random() * (maxX - minX), y = minY + Math.random() * (maxY - minY);
+      const d = Math.hypot(x - cx, y - cy);
+      if (d >= minDist && d <= maxDist) return { x, y };
+    }
+    return { x: minX + Math.random() * (maxX - minX), y: minY + Math.random() * (maxY - minY) };
+  }
+
+  function showTarget(myRun) {
+    return new Promise(resolve => {
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const targetSize = getTargetPixelSize(currentScale, vw, vh);
+      const pos = findTargetPosition(targetSize / 2);
+      const id = ++targetIdCounter;
+
+      const el = document.createElement('div');
+      el.className = 'target';
+      el.style.width = targetSize + 'px'; el.style.height = targetSize + 'px';
+      el.style.left = pos.x + 'px'; el.style.top = pos.y + 'px';
+
+      if (currentRecording) currentRecording.events.push({ t: performance.now() - currentRecording.startTime, type: 'spawn', id, x: pos.x, y: pos.y });
+      document.body.appendChild(el);
+
+      const t0 = performance.now();
+      let done = false;
+
+      function complete(isHit, rt) {
+        if (done) return; done = true; clearTimeout(missTimer);
+        const now = performance.now();
+
+        if (isHit) {
+          hits.push(rt);
+          if (currentRecording) currentRecording.events.push({ t: now - currentRecording.startTime, type: 'hit', id, rt: Math.round(rt) });
+          el.classList.add('hit');
+          if (currentGfx !== 'low') spawnHitEffects(pos.x, pos.y, rt, null, targetSize);
+          setTimeout(() => el.remove(), 450);
+        } else {
+          misses++;
+          if (currentRecording) currentRecording.events.push({ t: now - currentRecording.startTime, type: 'miss', id });
+          el.classList.add('miss');
+          if (currentGfx !== 'low') flashMiss();
+          setTimeout(() => el.remove(), 350);
+        }
+        updateHud(); resolve();
+      }
+
+      const missTimer = setTimeout(() => complete(false), TARGET_TIMEOUT);
+      el.addEventListener('pointerdown', e => {
+        e.preventDefault(); e.stopPropagation();
+        if (done) return;
+        const now = performance.now();
+        if (currentRecording && currentRecording.mouseEnabled) {
+          currentRecording.events.push({ t: now - currentRecording.startTime, type: 'move', x: e.clientX, y: e.clientY });
+          lastMoveRecTime = now;
+        }
+        complete(true, now - t0);
+      });
+    });
+  }
+
+  function spawnHitEffects(x, y, rt, container, size) {
+    if (currentGfx === 'low') return;
+    container = container || document.body; size = size || BASE_TARGET_SIZE;
+    const ripple = document.createElement('div'); ripple.className = 'ripple';
+    ripple.style.width = size + 'px'; ripple.style.height = size + 'px';
+    ripple.style.left = x + 'px'; ripple.style.top = y + 'px';
+    container.appendChild(ripple); setTimeout(() => ripple.remove(), 600);
+    if (currentGfx === 'high') {
+      for (let i = 0; i < 10; i++) {
+        const p = document.createElement('div'); p.className = 'particle';
+        const angle = Math.random() * Math.PI * 2, dist = 40 + Math.random() * 80;
+        p.style.setProperty('--dx', (Math.cos(angle) * dist).toFixed(1) + 'px');
+        p.style.setProperty('--dy', (Math.sin(angle) * dist).toFixed(1) + 'px');
+        p.style.left = x + 'px'; p.style.top = y + 'px';
+        const s = 5 + Math.random() * 6; p.style.width = s + 'px'; p.style.height = s + 'px';
+        p.style.background = Math.random() > .5 ? '#00e676' : '#b6ffd0';
+        container.appendChild(p); setTimeout(() => p.remove(), 620);
+      }
+    }
+    const label = document.createElement('div'); label.className = 'floattime';
+    label.textContent = Math.round(rt) + ' мс';
+    label.style.left = x + 'px'; label.style.top = (y - Math.max(46, size/2 + 16)) + 'px';
+    container.appendChild(label); setTimeout(() => label.remove(), 880);
+  }
+
+  function flashMiss() { missFlash.classList.remove('active'); void missFlash.offsetWidth; missFlash.classList.add('active'); }
+  function updateHud() { hudRound.textContent = Math.min(current, total) + ' / ' + total; hudStats.textContent = 'Попадания: ' + hits.length + ' · Промахи: ' + misses; }
+
+  function finishGame() {
+    hud.classList.remove('visible');
+    const hasHits = hits.length > 0;
+    const avg = hasHits ? hits.reduce((a, b) => a + b, 0) / hits.length : 0;
+    const best = hasHits ? Math.min(...hits) : 0;
+    const worst = hasHits ? Math.max(...hits) : 0;
+
+    document.getElementById('rAvg').textContent = hasHits ? Math.round(avg) + ' мс' : '—';
+    document.getElementById('rBest').textContent = hasHits ? Math.round(best) + ' мс' : '—';
+    document.getElementById('rWorst').textContent = hasHits ? Math.round(worst) + ' мс' : '—';
+    document.getElementById('rHits').textContent = hits.length + ' / ' + total;
+    document.getElementById('rMiss').textContent = misses;
+
+    let verdict = 'Ни одного попадания. Круги исчезают за 1000 мс — попробуйте ещё раз!';
+    if (hasHits) {
+      if (avg < 200) verdict = '⚡ Молниеносная реакция!';
+      else if (avg < 260) verdict = '🔥 Отличная реакция!';
+      else if (avg < 330) verdict = '👍 Хорошая реакция.';
+      else verdict = '🙂 Есть куда расти — попробуйте ещё раз.';
+    }
+    document.getElementById('rVerdict').textContent = verdict;
+
+    if (currentRecording) {
+      currentRecording.avg = avg; currentRecording.best = best; currentRecording.worst = worst;
+      currentRecording.hits = hits.length; currentRecording.misses = misses;
+      currentRecording.events.push({ t: performance.now() - currentRecording.startTime, type: 'end' });
+      document.removeEventListener('pointermove', onPointerMoveForRec);
+      document.removeEventListener('pointerdown', onPointerDownForRec);
+    }
+
+    // Показываем кнопку публикации
+    if (currentRecording && currentRecording.mouseEnabled && hasHits) {
+      publishBtn.style.display = 'block';
+      publishBtn.textContent = 'Опубликовать в лидеры';
+      publishBtn.disabled = false;
+    } else {
+      publishBtn.style.display = 'none';
+    }
+
+    hideAllScreens();
+    results.classList.remove('hidden');
+  }
+
+  // ================= СОХРАНЕНИЕ И ПУБЛИКАЦИЯ =================
+  document.getElementById('saveBtn').addEventListener('click', () => {
+    if (!currentRecording) return;
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch (e) {}
+    list = list.filter(r => r.id !== currentRecording.id);
+    list.push(encodeRecording(currentRecording));
+    list.sort((a, b) => b.date - a.date);
+    
+    // Лимит локальных попыток (например, 100 последних)
+    if (list.length > 100) list = list.slice(0, 100);
+    
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    document.getElementById('saveBtn').textContent = 'Сохранено ✓';
+    document.getElementById('saveBtn').disabled = true;
+  });
+
+  publishBtn.addEventListener('click', async () => {
+    if (!currentRecording || !authToken) return;
+    
+    publishBtn.disabled = true;
+    publishBtn.textContent = 'Отправка...';
+
+    const score = {
+      avg: currentRecording.avg, best: currentRecording.best, worst: currentRecording.worst,
+      total: currentRecording.total, hits: currentRecording.hits, misses: currentRecording.misses,
+      scale: currentRecording.scale
+    };
+    const replay = currentRecording.events.map(encodeEvent).filter(Boolean);
+
+    try {
+      const res = await fetch(`${API_URL}/publish`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: authToken, score, replay })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        publishBtn.textContent = 'Опубликовано ✓';
+      } else {
+        alert(data.error || 'Ошибка публикации');
+        publishBtn.disabled = false;
+        publishBtn.textContent = 'Опубликовать в лидеры';
+      }
+    } catch (e) {
+      alert('Ошибка соединения');
+      publishBtn.disabled = false;
+      publishBtn.textContent = 'Опубликовать в лидеры';
+    }
+  });
+
+  // ================= ЛОКАЛЬНЫЕ ПОВТОРЫ =================
+  function getSavedAttemptsDecoded() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const list = JSON.parse(raw);
+      return list.map(decodeRecording);
+    } catch (e) { return []; }
+  }
+
+  function deleteLocalAttempt(id) {
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch (e) {}
+    list = list.filter(r => r.id !== id);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  }
+
+  function encodeEvent(ev) {
+    switch (ev.type) {
+      case 'move': return [Math.round(ev.t), EV_MOVE, Math.round(ev.x), Math.round(ev.y)];
+      case 'spawn': return [Math.round(ev.t), EV_SPAWN, ev.id, Math.round(ev.x), Math.round(ev.y)];
+      case 'hit': return [Math.round(ev.t), EV_HIT, ev.id, Math.round(ev.rt || 0)];
+      case 'miss': return [Math.round(ev.t), EV_MISS, ev.id];
+      case 'end': return [Math.round(ev.t), EV_END];
+    }
+    return null;
+  }
+
+  function decodeEvent(arr) {
+    if (!Array.isArray(arr) || arr.length < 2) return null;
+    const t = arr[0], code = arr[1];
+    switch (code) {
+      case EV_MOVE: return { t, type: 'move', x: arr[2], y: arr[3] };
+      case EV_SPAWN: return { t, type: 'spawn', id: arr[2], x: arr[3], y: arr[4] };
+      case EV_HIT: return { t, type: 'hit', id: arr[2], rt: arr[3] };
+      case EV_MISS: return { t, type: 'miss', id: arr[2] };
+      case EV_END: return { t, type: 'end' };
+    }
+    return null;
+  }
+
+  function encodeRecording(rec) {
+    return {
+      id: rec.id, date: rec.date, user: rec.user, total: rec.total,
+      avg: Math.round(rec.avg), best: Math.round(rec.best), worst: Math.round(rec.worst),
+      hits: rec.hits, misses: rec.misses, scale: rec.scale || 1,
+      e: rec.events.map(encodeEvent).filter(Boolean)
+    };
+  }
+
+  function decodeRecording(enc) {
+    const events = Array.isArray(enc.e) ? enc.e.map(decodeEvent).filter(Boolean) : [];
+    return {
+      id: enc.id, date: enc.date, user: enc.user || 'Аноним', total: enc.total,
+      avg: enc.avg, best: enc.best, worst: enc.worst, hits: enc.hits, misses: enc.misses,
+      scale: enc.scale || 1, events
+    };
+  }
+
+  // ================= СКАЧИВАНИЕ И ВОСПРОИЗВЕДЕНИЕ =================
+  async function fetchAndPlayReplay(id, username, scale, returnTo) {
+    replayReturnScreen = returnTo;
+    hideAllScreens();
+    replayScreen.classList.remove('hidden');
+    replayTitle.textContent = 'Загрузка повтора...';
+    replayProgressFill.style.width = '0%';
+
+    try {
+      const res = await fetch(`${API_URL}/replay/${id}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      
+      const events = data.replay.map(decodeEvent).filter(Boolean);
+      playReplayData(events, username, scale);
+    } catch (e) {
+      replayTitle.textContent = 'Ошибка загрузки повтора';
+      setTimeout(closeReplay, 1500);
+    }
+  }
+
+  function startReplay(rec, returnTo) {
+    replayReturnScreen = returnTo;
+    hideAllScreens();
+    replayScreen.classList.remove('hidden');
+    playReplayData(rec.events, rec.user, rec.scale);
+  }
+
+  function playReplayData(events, username, scale) {
+    stopReplay();
+    replayTitle.textContent = username + ' · ' + (scale || 1).toFixed(1) + '×';
+    replayProgressFill.style.width = '0%';
+    replayScreen.querySelectorAll('.replay-target, .replay-cursor, .ripple, .particle, .floattime, .replay-miss-flash').forEach(el => el.remove());
+
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const targetSize = getTargetPixelSize(scale || 1, vw, vh);
+
+    const cursor = document.createElement('div');
+    cursor.className = 'replay-cursor';
+    replayScreen.appendChild(cursor);
+
+    if (!events || events.length === 0) { setTimeout(closeReplay, 900); return; }
+
+    const targets = new Map();
+    let idx = 0;
+    const startTime = performance.now();
+    const lastT = events[events.length - 1].t;
+    const totalDuration = Math.max(1500, lastT + 600);
+
+    const firstMove = events.find(e => e.type === 'move');
+    if (firstMove) cursor.style.transform = `translate3d(${firstMove.x}px, ${firstMove.y}px, 0) translate(-50%, -50%)`;
+    else cursor.style.display = 'none';
+
+    replayState = { canceled: false, raf: 0 };
+    const state = replayState;
+
+    function frame(now) {
+      if (state.canceled) return;
+      const pt = now - startTime;
+      while (idx < events.length && events[idx].t <= pt) processReplayEvent(events[idx++], cursor, targets, targetSize);
+      replayProgressFill.style.width = Math.min(100, (pt / totalDuration) * 100) + '%';
+      if (idx < events.length) state.raf = requestAnimationFrame(frame);
+      else {
+        setTimeout(() => {
+          if (state.canceled) return;
+          replayProgressFill.style.width = '100%';
+          setTimeout(() => { if (!state.canceled) closeReplay(); }, 700);
+        }, 200);
+      }
+    }
+    state.raf = requestAnimationFrame(frame);
+  }
+
+  function processReplayEvent(ev, cursor, targets, targetSize) {
+    switch (ev.type) {
+      case 'move': cursor.style.transform = `translate3d(${ev.x}px, ${ev.y}px, 0) translate(-50%, -50%)`; break;
+      case 'spawn': {
+        const el = document.createElement('div'); el.className = 'replay-target';
+        el.style.width = targetSize + 'px'; el.style.height = targetSize + 'px';
+        el.style.left = ev.x + 'px'; el.style.top = ev.y + 'px';
+        replayScreen.appendChild(el); targets.set(ev.id, { el, x: ev.x, y: ev.y });
+        break;
+      }
+      case 'hit': {
+        const t = targets.get(ev.id);
+        if (t) {
+          t.el.classList.add('hit'); setTimeout(() => t.el.remove(), 450);
+          if (currentGfx !== 'low') spawnHitEffects(t.x, t.y, ev.rt || 0, replayScreen, targetSize);
+          targets.delete(ev.id);
+        }
+        break;
+      }
+      case 'miss': {
+        const t = targets.get(ev.id);
+        if (t) {
+          t.el.classList.add('miss'); setTimeout(() => t.el.remove(), 350);
+          if (currentGfx !== 'low') {
+            const f = document.createElement('div'); f.className = 'replay-miss-flash';
+            replayScreen.appendChild(f); setTimeout(() => f.remove(), 420);
+          }
+          targets.delete(ev.id);
+        }
+        break;
+      }
+    }
+  }
+
+  function stopReplay() {
+    if (replayState) {
+      replayState.canceled = true;
+      if (replayState.raf) cancelAnimationFrame(replayState.raf);
+      replayState = null;
+    }
+    replayScreen.classList.add('hidden');
+    replayScreen.querySelectorAll('.replay-target, .replay-cursor, .ripple, .particle, .floattime, .replay-miss-flash').forEach(el => el.remove());
+  }
+
+  function closeReplay() {
+    stopReplay();
+    hideAllScreens();
+    const back = document.getElementById(replayReturnScreen);
+    if (back) back.classList.remove('hidden');
+    if (replayReturnScreen === 'leaderboard') fetchLeaderboard();
+  }
+
+  // ================= УТИЛИТЫ =================
+  function hideAllScreens() { document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden')); }
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('dragstart', e => e.preventDefault());
+
+  initAuth();
+})();
+</script>
+</body>
+</html>
